@@ -1,0 +1,67 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>抖音视频工具</title>
+    <link rel="stylesheet" href="/static/styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <header class="topbar">
+        <div>
+          <h1>抖音视频工具</h1>
+          <p>粘贴分享文本，解析标题并下载无水印视频。</p>
+        </div>
+        <div class="service-status" id="serviceStatus">检查服务中</div>
+      </header>
+
+      <section class="workspace" aria-labelledby="inputTitle">
+        <div class="input-panel">
+          <label id="inputTitle" for="shareText">抖音分享文本或链接</label>
+          <textarea
+            id="shareText"
+            spellcheck="false"
+            placeholder="把抖音复制出来的整段分享内容粘贴到这里"
+          ></textarea>
+          <div class="actions-row">
+            <button id="parseButton" class="primary-button" type="button">解析视频</button>
+            <button id="clearButton" class="ghost-button" type="button">清空</button>
+          </div>
+          <p class="notice">仅用于你有权下载的公开视频。</p>
+        </div>
+
+        <div class="result-panel" id="resultPanel" hidden>
+          <div class="result-header">
+            <div>
+              <span class="eyebrow">解析结果</span>
+              <h2 id="videoTitle">未解析</h2>
+            </div>
+            <div class="author" id="videoAuthor" hidden></div>
+          </div>
+
+          <img id="coverImage" class="cover-image" alt="" hidden>
+
+          <div class="result-meta">
+            <span>原始链接</span>
+            <a id="sourceUrl" href="#" target="_blank" rel="noreferrer">打开</a>
+          </div>
+
+          <div class="result-actions">
+            <button id="copyTitleButton" class="secondary-button" type="button">复制标题</button>
+            <button id="downloadButton" class="primary-button" type="button">下载视频</button>
+          </div>
+        </div>
+
+        <div class="empty-panel" id="emptyPanel">
+          <span class="eyebrow">等待输入</span>
+          <p>解析成功后，标题和下载按钮会显示在这里。</p>
+        </div>
+      </section>
+
+      <div class="message" id="message" role="status" aria-live="polite"></div>
+    </main>
+
+    <script src="/static/app.js"></script>
+  </body>
+</html>

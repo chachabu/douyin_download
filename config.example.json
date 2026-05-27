@@ -1,0 +1,10 @@
+{
+  "parser_api_url": "",
+  "parser_api_token": "",
+  "parser_auth_header": "Authorization",
+  "parser_auth_scheme": "Bearer",
+  "parser_provider": "generic",
+  "parser_request_method": "POST",
+  "parser_url_field": "url",
+  "request_timeout_seconds": 20
+}

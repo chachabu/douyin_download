@@ -1,0 +1,50 @@
+from fastapi.testclient import TestClient
+
+import app.main as main_module
+from app.parser import ParsedVideo
+
+
+class FakeParser:
+    def __init__(self, config):
+        self.config = config
+
+    async def parse(self, text):
+        return ParsedVideo(
+            title="AI睡前宵夜撒娇记",
+            source_url="https://v.douyin.com/3Yik2RZIU8g/",
+            video_url="https://video.example.test/a.mp4",
+            cover_url=None,
+            author="zhenzhen",
+        )
+
+
+def test_health_endpoint():
+    client = TestClient(main_module.app)
+    response = client.get("/api/health")
+
+    assert response.status_code == 200
+    assert response.json()["ok"] is True
+
+
+def test_parse_endpoint_returns_normalized_result(monkeypatch):
+    monkeypatch.setattr(main_module, "ParserClient", FakeParser)
+    client = TestClient(main_module.app)
+
+    response = client.post("/api/parse", json={"text": "https://v.douyin.com/3Yik2RZIU8g/"})
+
+    assert response.status_code == 200
+    assert response.json() == {
+        "title": "AI睡前宵夜撒娇记",
+        "source_url": "https://v.douyin.com/3Yik2RZIU8g/",
+        "video_url": "https://video.example.test/a.mp4",
+        "cover_url": None,
+        "author": "zhenzhen",
+    }
+
+
+def test_download_rejects_invalid_url():
+    client = TestClient(main_module.app)
+    response = client.get("/api/download", params={"url": "not-a-url", "title": "x"})
+
+    assert response.status_code == 400
+    assert response.json()["detail"]["code"] == "INVALID_VIDEO_URL"
