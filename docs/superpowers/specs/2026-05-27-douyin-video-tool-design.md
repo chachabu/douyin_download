@@ -24,6 +24,7 @@ In scope:
   - `3.35 复制打开抖音，看看【zhenzhen的作品】# AI睡前宵夜撒娇记 # 随变app # 萌萌可... https://v.douyin.com/3Yik2RZIU8g/ :1pm 11/30 X@Z.MJ Qkc:/`
 - Extract the first Douyin URL from pasted text.
 - Use local `yt-dlp` as the default parser and downloader.
+- Use local Edge/Playwright as a browser fallback when yt-dlp is blocked by Douyin web verification.
 - Optionally call a configured third-party parser API as fallback.
 - Return normalized metadata to the frontend.
 - Proxy video downloads through the backend so the browser receives a usable attachment.
@@ -82,9 +83,10 @@ Components:
   - Serves the frontend.
   - Extracts Douyin URLs from pasted text.
   - Calls local `yt-dlp` first.
-  - Falls back to the configured third-party parser if local parsing fails and fallback is configured.
+  - Falls back to Edge/Playwright browser capture if local yt-dlp parsing fails.
+  - Falls back to the configured third-party parser if browser fallback fails and fallback is configured.
   - Normalizes parser responses.
-  - Downloads videos through local `yt-dlp` first, then falls back to direct URL proxying.
+  - Downloads videos through local `yt-dlp` first, then direct URL proxying of the media URL found by Edge/Playwright.
 - Configuration:
   - `config.example.json` documents optional fallback parser fields and local yt-dlp settings.
   - Local `config.json` stores real fallback parser endpoint and optional token.
@@ -119,8 +121,9 @@ Backend behavior:
 1. Extract the first Douyin URL from `text`.
 2. Reject the request if no Douyin URL is found.
 3. Call local `yt-dlp`.
-4. If local parsing fails and fallback parser config exists, call the configured third-party parser.
-5. Normalize the parser response.
+4. If local parsing fails, launch the configured Edge/Playwright fallback and capture page media responses.
+5. If browser fallback fails and fallback parser config exists, call the configured third-party parser.
+6. Normalize the parser response.
 
 Success response:
 
@@ -160,6 +163,9 @@ Expected user-facing errors:
 - Local `yt-dlp` is not installed.
 - Local `yt-dlp` parse or download failed.
 - Local `yt-dlp` returned no no-watermark video URL.
+- Playwright is not installed.
+- Edge/Playwright fallback failed.
+- Edge/Playwright fallback captured no video media URL.
 - Fallback parser endpoint is not configured when fallback is needed.
 - Fallback parser request timed out.
 - Fallback parser returned an unsupported response.
@@ -187,15 +193,21 @@ Backend errors should use stable error codes and concise messages. The frontend 
   "ytdlp_socket_timeout_seconds": 20,
   "ytdlp_cookies_from_browser": "",
   "ytdlp_cookie_file": "",
-  "prefer_ytdlp_download": true
+  "prefer_ytdlp_download": true,
+  "browser_fallback_enabled": true,
+  "browser_channel": "msedge",
+  "browser_headless": false,
+  "browser_timeout_seconds": 45
 }
 ```
 
 `config.json` is optional and local-only. It must not be committed.
 
-The local `yt-dlp` client and fallback parser adapter should be isolated behind a resolver so future changes do not affect frontend code.
+The local `yt-dlp` client, Edge/Playwright fallback, and fallback parser adapter should be isolated behind a resolver so future changes do not affect frontend code.
 
 Browser cookies are opt-in only. If Douyin requires fresh cookies, users may set `ytdlp_cookies_from_browser` or `ytdlp_cookie_file` in local `config.json`; the tool must not read browser cookies by default.
+
+The browser fallback must create a temporary browser profile and inject explicitly configured cookies. It must not modify the user's default Edge profile or parse Chromium cache files directly.
 
 ## Testing
 
@@ -206,6 +218,8 @@ Focused tests for the first version:
 - Sanitize download filenames.
 - Normalize successful local `yt-dlp` info.
 - Handle local `yt-dlp` failures.
+- Handle Edge/Playwright fallback ordering without launching a real browser in unit tests.
+- Normalize browser fallback title and media response capture helpers.
 - Normalize a successful fallback parser response.
 - Handle fallback parser timeout/failure.
 - Handle fallback parser response with missing video URL.
@@ -216,14 +230,14 @@ The provided Douyin share text can be used as sample input for URL extraction an
 
 ## Local Run Target
 
-Python 3.9+ is recommended. Python 3.8 can run the current compatible dependency set, but yt-dlp has deprecated Python 3.8 support.
+Python 3.9+ is recommended. This machine has been verified with `python3.13`; Python 3.8 can only install older yt-dlp versions and is not suitable for the current Douyin parsing path.
 
 Expected local workflow after implementation:
 
 ```bash
 cd douyin_video_tool
-python -m venv .venv
-source .venv/bin/activate
+python3.13 -m venv .venv-py313
+source .venv-py313/bin/activate
 pip install -r requirements.txt
 python -m app.main
 ```

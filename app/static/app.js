@@ -35,7 +35,7 @@ async function checkHealth() {
   try {
     const response = await fetch("/api/health");
     const data = await response.json();
-    if (data.local_parser_available) {
+    if (data.local_parser_available || data.browser_fallback_available) {
       serviceStatus.textContent = "服务正常";
       serviceStatus.className = "service-status ready";
     } else if (data.fallback_parser_configured) {

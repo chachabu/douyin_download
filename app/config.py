@@ -22,6 +22,10 @@ class AppConfig:
     ytdlp_cookies_from_browser: str = ""
     ytdlp_cookie_file: str = ""
     prefer_ytdlp_download: bool = True
+    browser_fallback_enabled: bool = True
+    browser_channel: str = "msedge"
+    browser_headless: bool = False
+    browser_timeout_seconds: float = 45.0
 
     @property
     def parser_configured(self):
@@ -50,4 +54,8 @@ def load_config(config_path=None):
         ytdlp_cookies_from_browser=str(raw.get("ytdlp_cookies_from_browser", "")).strip(),
         ytdlp_cookie_file=str(raw.get("ytdlp_cookie_file", "")).strip(),
         prefer_ytdlp_download=bool(raw.get("prefer_ytdlp_download", True)),
+        browser_fallback_enabled=bool(raw.get("browser_fallback_enabled", True)),
+        browser_channel=str(raw.get("browser_channel", "msedge")).strip() or "msedge",
+        browser_headless=bool(raw.get("browser_headless", False)),
+        browser_timeout_seconds=float(raw.get("browser_timeout_seconds", 45)),
     )

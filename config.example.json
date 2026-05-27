@@ -10,5 +10,9 @@
   "ytdlp_socket_timeout_seconds": 20,
   "ytdlp_cookies_from_browser": "",
   "ytdlp_cookie_file": "",
-  "prefer_ytdlp_download": true
+  "prefer_ytdlp_download": true,
+  "browser_fallback_enabled": true,
+  "browser_channel": "msedge",
+  "browser_headless": false,
+  "browser_timeout_seconds": 45
 }

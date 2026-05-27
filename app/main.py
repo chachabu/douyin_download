@@ -11,6 +11,7 @@ from starlette.background import BackgroundTask
 
 from app.config import load_config
 from app.errors import AppError, http_error
+from app.browser_fallback import BrowserFallbackClient, is_playwright_available
 from app.local_ytdlp import LocalYtdlpClient, is_ytdlp_available
 from app.resolver import VideoResolver
 from app.utils import is_http_url, sanitize_filename
@@ -37,6 +38,8 @@ async def health():
     return {
         "ok": True,
         "local_parser_available": is_ytdlp_available(),
+        "browser_fallback_available": is_playwright_available(),
+        "browser_fallback_enabled": config.browser_fallback_enabled,
         "fallback_parser_configured": config.parser_configured,
     }
 
@@ -91,7 +94,7 @@ async def download(
     timeout = httpx.Timeout(30.0, read=120.0)
     client = httpx.AsyncClient(timeout=timeout, follow_redirects=True)
     try:
-        request = client.build_request("GET", url, headers={"User-Agent": "douyin-video-tool/1.0"})
+        request = client.build_request("GET", url, headers=_video_download_headers())
         response = await client.send(request, stream=True)
         response.raise_for_status()
     except httpx.TimeoutException:
@@ -124,6 +127,19 @@ def main():
     port = 8000
     print("Douyin Video Tool: http://%s:%s" % (host, port))
     uvicorn.run("app.main:app", host=host, port=port, reload=False)
+
+
+def _video_download_headers():
+    return {
+        "User-Agent": (
+            "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/125.0.0.0 Safari/537.36 Edg/125.0.0.0"
+        ),
+        "Referer": "https://www.douyin.com/",
+        "Origin": "https://www.douyin.com",
+        "Accept": "*/*",
+    }
 
 
 if __name__ == "__main__":

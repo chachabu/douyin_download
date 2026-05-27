@@ -1,12 +1,13 @@
 # Douyin Video Tool
 
-本机网页工具：粘贴抖音分享文本或链接，默认用本地 `yt-dlp` 解析和下载，复制视频标题并下载无水印视频。第三方解析接口只是可选 fallback。
+本机网页工具：粘贴抖音分享文本或链接，默认用本地 `yt-dlp` 解析和下载；如果 yt-dlp 被抖音接口挡住，会用本机 Edge/Playwright 打开页面并捕获媒体响应。第三方解析接口只是可选 fallback。
 
 ## 功能
 
 - 支持粘贴整段抖音分享文本。
 - 自动提取第一个抖音链接。
 - 默认通过本地 `yt-dlp` 解析和下载。
+- yt-dlp 失败后，可用本机 Edge 浏览器 fallback 捕获页面媒体响应。
 - 可选配置第三方解析接口作为 fallback。
 - 前端显示标题、作者、封面、原始链接。
 - 一键复制标题。
@@ -14,10 +15,19 @@
 
 ## 本地运行
 
-建议使用 Python 3.9+。当前这台机器的 Python 3.8 仍可运行已安装的兼容版本，但 yt-dlp 已提示 Python 3.8 支持处于弃用状态。
+建议使用 Python 3.9+。当前这台机器已经用 `python3.13` 验证通过；Python 3.8 只能安装较旧的 yt-dlp，不适合当前抖音解析链路。
 
 ```bash
 cd douyin_video_tool
+python3.13 -m venv .venv-py313
+source .venv-py313/bin/activate
+pip install -r requirements.txt
+python -m app.main
+```
+
+如果你的机器没有 `python3.13`，可以用其他 Python 3.9+：
+
+```bash
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -51,7 +61,11 @@ cp config.example.json config.json
   "ytdlp_socket_timeout_seconds": 20,
   "ytdlp_cookies_from_browser": "",
   "ytdlp_cookie_file": "",
-  "prefer_ytdlp_download": true
+  "prefer_ytdlp_download": true,
+  "browser_fallback_enabled": true,
+  "browser_channel": "msedge",
+  "browser_headless": false,
+  "browser_timeout_seconds": 45
 }
 ```
 
@@ -64,7 +78,8 @@ cp config.example.json config.json
 1. 后端从分享文本提取抖音链接。
 2. 本地 `yt-dlp` 读取视频标题、作者、封面和直链。
 3. 下载时后端优先用 `yt-dlp` 下载到临时文件，再返回给浏览器。
-4. 如果本地解析失败且配置了第三方解析接口，会尝试 fallback。
+4. 如果本地解析失败，会尝试 Edge/Playwright fallback。
+5. 如果浏览器 fallback 也失败且配置了第三方解析接口，会尝试第三方 fallback。
 
 抖音页面和接口可能变化。如果某个链接突然失败，先升级依赖：
 
@@ -81,6 +96,18 @@ cp config.example.json config.json
 ```
 
 可选值按 yt-dlp 支持范围填写，例如 `safari`、`chrome`、`edge`、`firefox`。也可以导出 Netscape cookies 文件后配置 `ytdlp_cookie_file`。这会读取本机浏览器 cookies，属于敏感本机状态，所以工具不会默认启用。
+
+## Edge/Playwright fallback
+
+当 yt-dlp 报抖音接口需要 fresh cookies 或签名验证时，工具会按配置启动本机 Edge：
+
+1. 创建临时浏览器 profile。
+2. 从你显式配置的浏览器或 cookie 文件导入 cookies。
+3. 打开抖音视频页。
+4. 尝试播放页面里的 video 元素。
+5. 监听浏览器媒体响应，提取真实视频地址，再由后端代理下载。
+
+默认 `browser_channel` 是 `msedge`，`browser_headless` 是 `false`。也就是说 fallback 可能会短暂打开一个 Edge 窗口，这是为了尽量接近真实浏览器环境。它不会直接解析 Edge 的缓存文件，也不会修改你的默认 Edge profile。
 
 ## 第三方 fallback 接口约定
 

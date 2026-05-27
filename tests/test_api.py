@@ -25,6 +25,8 @@ def test_health_endpoint():
     assert response.status_code == 200
     assert response.json()["ok"] is True
     assert "local_parser_available" in response.json()
+    assert "browser_fallback_available" in response.json()
+    assert "browser_fallback_enabled" in response.json()
     assert "fallback_parser_configured" in response.json()
 
 
@@ -50,3 +52,11 @@ def test_download_rejects_invalid_url():
 
     assert response.status_code == 400
     assert response.json()["detail"]["code"] == "INVALID_VIDEO_URL"
+
+
+def test_video_download_headers_include_douyin_context():
+    headers = main_module._video_download_headers()
+
+    assert "Edg/" in headers["User-Agent"]
+    assert headers["Referer"] == "https://www.douyin.com/"
+    assert headers["Origin"] == "https://www.douyin.com"
