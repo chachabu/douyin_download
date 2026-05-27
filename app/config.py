@@ -18,6 +18,10 @@ class AppConfig:
     parser_request_method: str = "POST"
     parser_url_field: str = "url"
     request_timeout_seconds: float = 20.0
+    ytdlp_socket_timeout_seconds: float = 20.0
+    ytdlp_cookies_from_browser: str = ""
+    ytdlp_cookie_file: str = ""
+    prefer_ytdlp_download: bool = True
 
     @property
     def parser_configured(self):
@@ -42,4 +46,8 @@ def load_config(config_path=None):
         parser_request_method=str(raw.get("parser_request_method", "POST")).strip().upper() or "POST",
         parser_url_field=str(raw.get("parser_url_field", "url")).strip() or "url",
         request_timeout_seconds=float(raw.get("request_timeout_seconds", 20)),
+        ytdlp_socket_timeout_seconds=float(raw.get("ytdlp_socket_timeout_seconds", 20)),
+        ytdlp_cookies_from_browser=str(raw.get("ytdlp_cookies_from_browser", "")).strip(),
+        ytdlp_cookie_file=str(raw.get("ytdlp_cookie_file", "")).strip(),
+        prefer_ytdlp_download=bool(raw.get("prefer_ytdlp_download", True)),
     )

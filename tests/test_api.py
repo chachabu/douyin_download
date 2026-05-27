@@ -4,7 +4,7 @@ import app.main as main_module
 from app.parser import ParsedVideo
 
 
-class FakeParser:
+class FakeResolver:
     def __init__(self, config):
         self.config = config
 
@@ -24,10 +24,12 @@ def test_health_endpoint():
 
     assert response.status_code == 200
     assert response.json()["ok"] is True
+    assert "local_parser_available" in response.json()
+    assert "fallback_parser_configured" in response.json()
 
 
 def test_parse_endpoint_returns_normalized_result(monkeypatch):
-    monkeypatch.setattr(main_module, "ParserClient", FakeParser)
+    monkeypatch.setattr(main_module, "VideoResolver", FakeResolver)
     client = TestClient(main_module.app)
 
     response = client.post("/api/parse", json={"text": "https://v.douyin.com/3Yik2RZIU8g/"})

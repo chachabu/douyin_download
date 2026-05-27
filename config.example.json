@@ -6,5 +6,9 @@
   "parser_provider": "generic",
   "parser_request_method": "POST",
   "parser_url_field": "url",
-  "request_timeout_seconds": 20
+  "request_timeout_seconds": 20,
+  "ytdlp_socket_timeout_seconds": 20,
+  "ytdlp_cookies_from_browser": "",
+  "ytdlp_cookie_file": "",
+  "prefer_ytdlp_download": true
 }

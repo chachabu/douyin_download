@@ -35,11 +35,14 @@ async function checkHealth() {
   try {
     const response = await fetch("/api/health");
     const data = await response.json();
-    if (data.parser_configured) {
+    if (data.local_parser_available) {
       serviceStatus.textContent = "服务正常";
       serviceStatus.className = "service-status ready";
+    } else if (data.fallback_parser_configured) {
+      serviceStatus.textContent = "接口模式";
+      serviceStatus.className = "service-status warning";
     } else {
-      serviceStatus.textContent = "待配置接口";
+      serviceStatus.textContent = "缺少 yt-dlp";
       serviceStatus.className = "service-status warning";
     }
   } catch (error) {
@@ -123,6 +126,7 @@ function downloadVideo() {
   }
   const params = new URLSearchParams({
     url: currentResult.video_url,
+    source_url: currentResult.source_url,
     title: currentResult.title || "douyin-video"
   });
   window.location.href = `/api/download?${params.toString()}`;

@@ -1,4 +1,5 @@
 from pathlib import Path
+import shutil
 from urllib.parse import quote
 
 import httpx
@@ -6,10 +7,12 @@ from fastapi import FastAPI, Query
 from fastapi.responses import FileResponse, StreamingResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
+from starlette.background import BackgroundTask
 
 from app.config import load_config
 from app.errors import AppError, http_error
-from app.parser import ParserClient
+from app.local_ytdlp import LocalYtdlpClient, is_ytdlp_available
+from app.resolver import VideoResolver
 from app.utils import is_http_url, sanitize_filename
 
 
@@ -31,15 +34,19 @@ async def index():
 @app.get("/api/health")
 async def health():
     config = load_config()
-    return {"ok": True, "parser_configured": config.parser_configured}
+    return {
+        "ok": True,
+        "local_parser_available": is_ytdlp_available(),
+        "fallback_parser_configured": config.parser_configured,
+    }
 
 
 @app.post("/api/parse")
 async def parse_video(request: ParseRequest):
     config = load_config()
-    parser = ParserClient(config)
+    resolver = VideoResolver(config)
     try:
-        parsed = await parser.parse(request.text)
+        parsed = await resolver.parse(request.text)
     except AppError as exc:
         raise http_error(exc)
     return {
@@ -52,7 +59,26 @@ async def parse_video(request: ParseRequest):
 
 
 @app.get("/api/download")
-async def download(url: str = Query(...), title: str = Query("douyin-video")):
+async def download(
+    url: str = Query(None),
+    source_url: str = Query(None),
+    title: str = Query("douyin-video"),
+):
+    config = load_config()
+    if source_url and config.prefer_ytdlp_download:
+        try:
+            file_path, temp_dir = await LocalYtdlpClient(config).download_to_temp(source_url, title)
+            filename = sanitize_filename(title) + file_path.suffix
+            return FileResponse(
+                str(file_path),
+                media_type="video/mp4",
+                filename=filename,
+                background=BackgroundTask(shutil.rmtree, str(temp_dir), ignore_errors=True),
+            )
+        except AppError as exc:
+            if not url:
+                raise http_error(exc)
+
     if not is_http_url(url):
         raise http_error(AppError("INVALID_VIDEO_URL", "视频下载地址无效。"))
 

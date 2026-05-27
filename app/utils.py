@@ -51,6 +51,8 @@ def sanitize_filename(title, fallback="douyin-video", max_length=120):
 
 
 def is_http_url(url):
+    if not isinstance(url, str):
+        return False
     try:
         parsed = urlparse(url)
     except ValueError:

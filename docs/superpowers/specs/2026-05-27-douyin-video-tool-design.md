@@ -9,7 +9,7 @@ Build a local browser-based tool for downloading no-watermark Douyin videos and 
 The first version focuses on one video at a time:
 
 1. Paste a Douyin share text or URL.
-2. Parse the video title and no-watermark video URL through a configured third-party parser.
+2. Parse the video title and no-watermark video URL through local `yt-dlp`.
 3. Copy the title.
 4. Download the video as an `.mp4` file.
 
@@ -23,10 +23,11 @@ In scope:
 - Support for full Douyin share text such as:
   - `3.35 复制打开抖音，看看【zhenzhen的作品】# AI睡前宵夜撒娇记 # 随变app # 萌萌可... https://v.douyin.com/3Yik2RZIU8g/ :1pm 11/30 X@Z.MJ Qkc:/`
 - Extract the first Douyin URL from pasted text.
-- Call a configured third-party parser API.
+- Use local `yt-dlp` as the default parser and downloader.
+- Optionally call a configured third-party parser API as fallback.
 - Return normalized metadata to the frontend.
 - Proxy video downloads through the backend so the browser receives a usable attachment.
-- Keep private parser tokens in local config, not in source code or docs.
+- Keep private fallback parser tokens in local config, not in source code or docs.
 
 Out of scope for the first version:
 
@@ -80,12 +81,13 @@ Components:
 - FastAPI backend:
   - Serves the frontend.
   - Extracts Douyin URLs from pasted text.
-  - Calls the configured third-party parser.
+  - Calls local `yt-dlp` first.
+  - Falls back to the configured third-party parser if local parsing fails and fallback is configured.
   - Normalizes parser responses.
-  - Proxies video downloads.
+  - Downloads videos through local `yt-dlp` first, then falls back to direct URL proxying.
 - Configuration:
-  - `config.example.json` documents required fields with placeholder values.
-  - Local `config.json` stores real parser endpoint and optional token.
+  - `config.example.json` documents optional fallback parser fields and local yt-dlp settings.
+  - Local `config.json` stores real fallback parser endpoint and optional token.
   - `config.json` must be ignored by git.
 
 ## API Design
@@ -116,8 +118,9 @@ Backend behavior:
 
 1. Extract the first Douyin URL from `text`.
 2. Reject the request if no Douyin URL is found.
-3. Call the configured third-party parser.
-4. Normalize the parser response.
+3. Call local `yt-dlp`.
+4. If local parsing fails and fallback parser config exists, call the configured third-party parser.
+5. Normalize the parser response.
 
 Success response:
 
@@ -131,31 +134,36 @@ Success response:
 }
 ```
 
-The exact title, author, cover URL, and video URL depend on the third-party parser response.
+The exact title, author, cover URL, and video URL depend on the local `yt-dlp` extractor or fallback parser response.
 
 ### `GET /api/download`
 
 Query parameters:
 
-- `url`: no-watermark video URL returned by `/api/parse`.
+- `source_url`: original Douyin URL returned by `/api/parse`.
+- `url`: no-watermark video URL returned by `/api/parse`, used as direct fallback.
 - `title`: optional title used for the download filename.
 
 Backend behavior:
 
-1. Fetch the video URL with a timeout.
-2. Stream the response to the browser.
-3. Set `Content-Disposition` so the browser downloads an `.mp4` file.
-4. Sanitize the filename to avoid illegal path characters.
+1. Prefer local `yt-dlp` download from `source_url`.
+2. Return the downloaded temporary file to the browser.
+3. If local download fails and `url` is available, proxy the direct video URL.
+4. Set `Content-Disposition` so the browser downloads an `.mp4` file.
+5. Sanitize the filename to avoid illegal path characters.
 
 ## Error Handling
 
 Expected user-facing errors:
 
 - No Douyin URL found in the pasted text.
-- Parser endpoint is not configured.
-- Parser request timed out.
-- Parser returned an unsupported response.
-- Parser returned no no-watermark video URL.
+- Local `yt-dlp` is not installed.
+- Local `yt-dlp` parse or download failed.
+- Local `yt-dlp` returned no no-watermark video URL.
+- Fallback parser endpoint is not configured when fallback is needed.
+- Fallback parser request timed out.
+- Fallback parser returned an unsupported response.
+- Fallback parser returned no no-watermark video URL.
 - Video download request failed.
 - Video download response is empty or not reachable.
 - Clipboard copy failed.
@@ -164,19 +172,30 @@ Backend errors should use stable error codes and concise messages. The frontend 
 
 ## Configuration
 
-`config.example.json` will include placeholders:
+`config.example.json` will include optional fallback parser and yt-dlp settings:
 
 ```json
 {
-  "parser_api_url": "https://parser.example.invalid/parse",
+  "parser_api_url": "",
   "parser_api_token": "",
-  "request_timeout_seconds": 20
+  "parser_auth_header": "Authorization",
+  "parser_auth_scheme": "Bearer",
+  "parser_provider": "generic",
+  "parser_request_method": "POST",
+  "parser_url_field": "url",
+  "request_timeout_seconds": 20,
+  "ytdlp_socket_timeout_seconds": 20,
+  "ytdlp_cookies_from_browser": "",
+  "ytdlp_cookie_file": "",
+  "prefer_ytdlp_download": true
 }
 ```
 
-`config.json` is local-only and must not be committed.
+`config.json` is optional and local-only. It must not be committed.
 
-The parser adapter should be isolated behind a small function or class so a future parser API change does not affect frontend or route code.
+The local `yt-dlp` client and fallback parser adapter should be isolated behind a resolver so future changes do not affect frontend code.
+
+Browser cookies are opt-in only. If Douyin requires fresh cookies, users may set `ytdlp_cookies_from_browser` or `ytdlp_cookie_file` in local `config.json`; the tool must not read browser cookies by default.
 
 ## Testing
 
@@ -185,15 +204,19 @@ Focused tests for the first version:
 - Extract Douyin URL from full share text.
 - Reject text with no Douyin URL.
 - Sanitize download filenames.
-- Normalize a successful parser response.
-- Handle parser timeout/failure.
-- Handle parser response with missing video URL.
+- Normalize successful local `yt-dlp` info.
+- Handle local `yt-dlp` failures.
+- Normalize a successful fallback parser response.
+- Handle fallback parser timeout/failure.
+- Handle fallback parser response with missing video URL.
 - Verify `/api/parse` returns expected JSON for mocked parser responses.
 - Verify `/api/download` streams a mocked video response with attachment headers.
 
 The provided Douyin share text can be used as sample input for URL extraction and manual end-to-end testing. Tests should not assert live parser output because Douyin content and third-party parser behavior can change.
 
 ## Local Run Target
+
+Python 3.9+ is recommended. Python 3.8 can run the current compatible dependency set, but yt-dlp has deprecated Python 3.8 support.
 
 Expected local workflow after implementation:
 
@@ -202,11 +225,12 @@ cd douyin_video_tool
 python -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
-cp config.example.json config.json
 python -m app.main
 ```
 
 The app should print the local URL, for example `http://127.0.0.1:8000`.
+
+Copying `config.example.json` is optional unless fallback parser settings are needed.
 
 ## Compliance And Safety Boundary
 
@@ -214,11 +238,12 @@ The tool is intended only for videos the user has the right to download. It must
 
 ## Parser Provider Strategy
 
-The third-party parser provider must remain configurable. The first implementation should not hard-code a single provider into route or frontend code.
+Local `yt-dlp` is the default parser and downloader. The third-party parser provider remains configurable as a fallback and must not be hard-coded into route or frontend code.
 
 Implementation should provide:
 
-- A generic parser adapter that reads endpoint, token, and timeout from local config.
+- A local `yt-dlp` adapter for parse and download.
+- A generic fallback parser adapter that reads endpoint, token, and timeout from local config.
 - One response-normalization function that maps provider output into `title`, `source_url`, `video_url`, `cover_url`, and `author`.
 - Clear config and error messages when the parser endpoint is missing or returns an unsupported shape.
 
